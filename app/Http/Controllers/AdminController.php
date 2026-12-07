@@ -6,6 +6,8 @@ use App\Models\Booking;
 use App\Models\Court;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
 class AdminController extends Controller
@@ -117,7 +119,8 @@ class AdminController extends Controller
         $pricePerHour  = trim((string) $request->input('price_per_hour', ''));
         $imageExisting = trim((string) $request->input('image_existing', 'court.jpg'));
 
-        if ($id <= 0) {
+        $court = Court::find($id);
+        if (!$court) {
             return redirect('/admin/courts')->with('error_admin', 'Lapangan tidak ditemukan.');
         }
 
@@ -131,9 +134,13 @@ class AdminController extends Controller
             return redirect('/admin/courts')->with('error_admin', substr($namaFile, 6));
         }
 
+        if ($namaFile && $court->image && Storage::disk('public')->exists($court->image)) {
+            Storage::disk('public')->delete($court->image);
+        }
+
         $image = $namaFile ?: ($imageExisting ?: 'court.jpg');
 
-        Court::where('id', $id)->update([
+        $court->update([
             'name'           => $name,
             'sport_type'     => $sportType,
             'description'    => $description,
@@ -150,11 +157,16 @@ class AdminController extends Controller
     {
         $id = (int) $request->input('id', 0);
 
-        if ($id <= 0) {
+        $court = Court::find($id);
+        if (!$court) {
             return redirect('/admin/courts')->with('error_admin', 'Lapangan tidak ditemukan.');
         }
 
-        Court::destroy($id);
+        if ($court->image && Storage::disk('public')->exists($court->image)) {
+            Storage::disk('public')->delete($court->image);
+        }
+
+        $court->delete();
 
         return redirect('/admin/courts')->with('sukses_admin', 'Lapangan berhasil dihapus.');
     }
@@ -174,27 +186,18 @@ class AdminController extends Controller
             return null;
         }
 
-        $file     = $request->file('image');
-        $ekstensi = strtolower($file->getClientOriginalExtension());
-        $allowed  = ['jpg', 'jpeg', 'png', 'webp'];
+        $validator = Validator::make($request->only('image'), [
+            'image' => ['file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ], [
+            'image.image' => 'File harus berupa gambar yang valid.',
+            'image.mimes' => 'Format gambar tidak valid. Gunakan jpg, jpeg, png, atau webp.',
+            'image.max'   => 'Ukuran gambar maksimal 2MB.',
+        ]);
 
-        if (!in_array($ekstensi, $allowed, true)) {
-            return 'ERROR:Format gambar tidak valid. Gunakan jpg, jpeg, png, atau webp.';
+        if ($validator->fails()) {
+            return 'ERROR:' . $validator->errors()->first('image');
         }
 
-        if ($file->getSize() > 2 * 1024 * 1024) {
-            return 'ERROR:Ukuran gambar maksimal 2MB.';
-        }
-
-        $namaFile  = time() . '_' . bin2hex(random_bytes(4)) . '.' . $ekstensi;
-        $targetDir = public_path('images');
-
-        if (!is_dir($targetDir)) {
-            mkdir($targetDir, 0755, true);
-        }
-
-        $file->move($targetDir, $namaFile);
-
-        return $namaFile;
+        return Storage::disk('public')->putFile('courts', $request->file('image'));
     }
 }

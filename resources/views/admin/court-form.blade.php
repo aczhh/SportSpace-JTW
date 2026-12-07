@@ -76,9 +76,15 @@ if (!isset($pilihanSport)) {
       </label>
       <input id="tambah-image" name="image" type="file" accept="image/jpeg,image/png,image/webp"
              class="sr-only"
-             onchange="previewFileName('tambah-image','tambah-file-name','tambah-preview')">
-      <!-- Preview thumbnail -->
-      <img id="tambah-preview" src="" alt="Preview" class="hidden mt-2 h-24 w-full rounded-xl object-cover border border-black/10">
+             onchange="previewFileName('tambah-image','tambah-file-name','tambah-crop-canvas','tambah-crop-hint')">
+      <!-- Kotak potong foto interaktif -->
+      <div class="mt-2">
+        <canvas id="tambah-crop-canvas"
+                style="display: none; max-width: 100%; touch-action: none; border-radius: 12px; border: 1px solid rgba(0,0,0,0.1);"></canvas>
+        <p id="tambah-crop-hint" style="display: none;" class="mt-1 text-xs text-steel">
+          Geser atau tarik titik hijau untuk menyesuaikan bagian foto yang disimpan.
+        </p>
+      </div>
     </div>
   </div>
 
@@ -98,18 +104,11 @@ if (!isset($pilihanSport)) {
 </form>
 
 <script>
-  // Preview nama file + thumbnail gambar
-  function previewFileName(inputId, labelId, previewId) {
-    const input   = document.getElementById(inputId);
-    const label   = document.getElementById(labelId);
-    const preview = document.getElementById(previewId);
-    if (!input || !input.files || !input.files[0]) return;
-    const file = input.files[0];
-    if (label)   label.textContent = file.name;
-    if (preview) {
-      const url = URL.createObjectURL(file);
-      preview.src = url;
-      preview.classList.remove('hidden');
-    }
+  function previewFileName(inputId, labelId, canvasId, hintId) {
+    const input  = document.getElementById(inputId);
+    const label  = document.getElementById(labelId);
+    const canvas = document.getElementById(canvasId);
+    const hint   = document.getElementById(hintId);
+    initInlineCropper(input, canvas, label, hint, { lockSquare: false });
   }
 </script>

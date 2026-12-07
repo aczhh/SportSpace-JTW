@@ -19,6 +19,13 @@ class User extends Authenticatable implements JWTSubject
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    protected $appends = ['avatar_url'];
+
+    public function getAvatarUrlAttribute(): ?string
+    {
+        return $this->avatar ? '/storage/' . ltrim($this->avatar, '/') : null;
+    }
+
     public function getJWTIdentifier(): mixed
     {
         return $this->getKey();

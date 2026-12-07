@@ -36,6 +36,7 @@
   </div>
 </footer>
 
+@include('layout.image-cropper')
 <script src="/js/script.js"></script>
 </body>
 </html>

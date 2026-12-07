@@ -21,7 +21,7 @@ $fasilitas = array_filter(array_map('trim', explode(',', (string)($lapangan->fac
       <div class="lg:col-span-3">
         <div class="overflow-hidden rounded-2xl border border-black/10 bg-white shadow-md">
           <div class="relative h-72 w-full overflow-hidden sm:h-96">
-            <img src="/images/{{ $gambar }}"
+            <img src="{{ $lapangan->image_url }}"
                  alt="{{ $lapangan->name }}"
                  class="h-full w-full object-cover">
             <!-- Badge jenis olahraga -->

@@ -101,7 +101,7 @@ $pilihanSport   = ['Futsal', 'Badminton', 'Basket'];
                   <!-- Gambar + nama lapangan -->
                   <td class="px-5 py-4">
                     <div class="flex items-center gap-3">
-                      <img src="/images/{{ $gambar }}"
+                      <img src="{{ $lapangan->image_url }}"
                            alt="{{ $lapangan->name }}"
                            class="h-12 w-16 shrink-0 rounded-xl object-cover border border-black/5">
                       <span class="font-bold text-ink">{{ $lapangan->name }}</span>
@@ -270,8 +270,13 @@ $pilihanSport   = ['Futsal', 'Badminton', 'Basket'];
           </label>
           <input id="edit-image" name="image" type="file" accept="image/jpeg,image/png,image/webp"
                  class="sr-only" onchange="previewFileNameEdit()">
-          <img id="edit-new-preview" src="" alt="Preview baru"
-               class="hidden mt-1 h-20 w-full rounded-xl object-cover border border-black/10">
+          <div class="mt-1">
+            <canvas id="edit-crop-canvas"
+                    style="display: none; max-width: 100%; touch-action: none; border-radius: 12px; border: 1px solid rgba(0,0,0,0.1);"></canvas>
+            <p id="edit-crop-hint" style="display: none;" class="mt-1 text-xs text-steel">
+              Geser atau tarik titik hijau untuk menyesuaikan bagian foto.
+            </p>
+          </div>
         </div>
       </div>
 
@@ -315,14 +320,16 @@ $pilihanSport   = ['Futsal', 'Badminton', 'Basket'];
     // Tampilkan foto saat ini
     const currentPreview  = document.getElementById('edit-current-preview');
     const currentFilename = document.getElementById('edit-current-filename');
-    const imgSrc          = '/images/' + (lapangan.image || 'court.jpg');
+    const imgSrc          = lapangan.image_url || ('/images/' + (lapangan.image || 'court.jpg'));
     if (currentPreview)  currentPreview.src       = imgSrc;
     if (currentFilename) currentFilename.textContent = lapangan.image || 'court.jpg';
 
     // Reset preview baru
-    const newPreview = document.getElementById('edit-new-preview');
+    const cropCanvas = document.getElementById('edit-crop-canvas');
+    const cropHint   = document.getElementById('edit-crop-hint');
     const fileInput  = document.getElementById('edit-image');
-    if (newPreview) { newPreview.src = ''; newPreview.classList.add('hidden'); }
+    if (cropCanvas) { cropCanvas.style.display = 'none'; cropCanvas._cropState = null; }
+    if (cropHint)   cropHint.style.display = 'none';
     if (fileInput)    fileInput.value = '';
     const fnLabel = document.getElementById('edit-file-name');
     if (fnLabel) fnLabel.textContent = 'Pilih foto baru...';
@@ -340,18 +347,13 @@ $pilihanSport   = ['Futsal', 'Badminton', 'Basket'];
     document.getElementById('modal-edit').classList.add('flex');
   }
 
-  // Preview file baru di modal edit
+  // Preview & crop foto baru di modal edit
   function previewFileNameEdit() {
-    const input    = document.getElementById('edit-image');
-    const label    = document.getElementById('edit-file-name');
-    const preview  = document.getElementById('edit-new-preview');
-    if (!input || !input.files || !input.files[0]) return;
-    const file = input.files[0];
-    if (label)   label.textContent = file.name;
-    if (preview) {
-      preview.src = URL.createObjectURL(file);
-      preview.classList.remove('hidden');
-    }
+    const input  = document.getElementById('edit-image');
+    const label  = document.getElementById('edit-file-name');
+    const canvas = document.getElementById('edit-crop-canvas');
+    const hint   = document.getElementById('edit-crop-hint');
+    initInlineCropper(input, canvas, label, hint, { lockSquare: false });
   }
 
   // ── Tutup modal edit ──

@@ -1,0 +1,200 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Booking;
+use App\Models\Court;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class AdminController extends Controller
+{
+    public function tampilDashboard(): View
+    {
+        $jumlahLapangan = Court::count();
+        $jumlahBooking  = Booking::count();
+
+        $rows = Booking::selectRaw('status, COUNT(*) as jumlah')
+            ->groupBy('status')
+            ->pluck('jumlah', 'status')
+            ->toArray();
+
+        $bookingPerStatus = [
+            'pending'   => (int) ($rows['pending'] ?? 0),
+            'confirmed' => (int) ($rows['confirmed'] ?? 0),
+            'cancelled' => (int) ($rows['cancelled'] ?? 0),
+        ];
+
+        $lapanganTerbaru = Court::orderByDesc('created_at')->get();
+        $bookingTerbaru  = Booking::with(['user', 'court'])
+            ->orderByDesc('created_at')
+            ->limit(8)
+            ->get();
+
+        return view('admin.dashboard', compact(
+            'jumlahLapangan',
+            'jumlahBooking',
+            'bookingPerStatus',
+            'lapanganTerbaru',
+            'bookingTerbaru'
+        ));
+    }
+
+    public function tampilKelolaBooking(): View
+    {
+        $daftarBooking = Booking::with(['user', 'court'])
+            ->orderByDesc('created_at')
+            ->get();
+
+        return view('admin.bookings', compact('daftarBooking'));
+    }
+
+    public function updateStatusBooking(Request $request): RedirectResponse
+    {
+        $bookingId   = (int) $request->input('booking_id', 0);
+        $status      = trim((string) $request->input('status', ''));
+        $statusValid = ['pending', 'confirmed', 'cancelled'];
+
+        if ($bookingId > 0 && in_array($status, $statusValid, true)) {
+            Booking::where('id', $bookingId)->update(['status' => $status]);
+            return redirect('/admin/bookings')
+                ->with('sukses_admin', 'Status booking #' . $bookingId . ' berhasil diubah ke "' . $status . '".');
+        }
+
+        return redirect('/admin/bookings');
+    }
+
+    public function tampilKelolaLapangan(): View
+    {
+        $daftarLapangan = Court::orderByDesc('created_at')->get();
+
+        return view('admin.courts', compact('daftarLapangan'));
+    }
+
+    public function simpanLapangan(Request $request): RedirectResponse
+    {
+        $name         = trim((string) $request->input('name', ''));
+        $sportType    = trim((string) $request->input('sport_type', ''));
+        $description  = trim((string) $request->input('description', ''));
+        $facilities   = trim((string) $request->input('facilities', ''));
+        $pricePerHour = trim((string) $request->input('price_per_hour', ''));
+
+        $error = $this->validasiInputLapangan($name, $sportType, $pricePerHour);
+        if ($error) {
+            return redirect('/admin/courts')
+                ->with('error_admin', $error)
+                ->with('form_lapangan', $request->all());
+        }
+
+        $namaFile = $this->prosesUploadGambar($request);
+        if (is_string($namaFile) && str_starts_with($namaFile, 'ERROR:')) {
+            return redirect('/admin/courts')->with('error_admin', substr($namaFile, 6));
+        }
+
+        $image = $namaFile ?: 'court.jpg';
+
+        Court::create([
+            'name'           => $name,
+            'sport_type'     => $sportType,
+            'description'    => $description,
+            'facilities'     => $facilities,
+            'price_per_hour' => (float) $pricePerHour,
+            'image'          => $image,
+        ]);
+
+        return redirect('/admin/courts')
+            ->with('sukses_admin', 'Lapangan "' . $name . '" berhasil ditambahkan.');
+    }
+
+    public function updateLapangan(Request $request): RedirectResponse
+    {
+        $id            = (int) $request->input('id', 0);
+        $name          = trim((string) $request->input('name', ''));
+        $sportType     = trim((string) $request->input('sport_type', ''));
+        $description   = trim((string) $request->input('description', ''));
+        $facilities    = trim((string) $request->input('facilities', ''));
+        $pricePerHour  = trim((string) $request->input('price_per_hour', ''));
+        $imageExisting = trim((string) $request->input('image_existing', 'court.jpg'));
+
+        if ($id <= 0) {
+            return redirect('/admin/courts')->with('error_admin', 'Lapangan tidak ditemukan.');
+        }
+
+        $error = $this->validasiInputLapangan($name, $sportType, $pricePerHour);
+        if ($error) {
+            return redirect('/admin/courts')->with('error_admin', $error);
+        }
+
+        $namaFile = $this->prosesUploadGambar($request);
+        if (is_string($namaFile) && str_starts_with($namaFile, 'ERROR:')) {
+            return redirect('/admin/courts')->with('error_admin', substr($namaFile, 6));
+        }
+
+        $image = $namaFile ?: ($imageExisting ?: 'court.jpg');
+
+        Court::where('id', $id)->update([
+            'name'           => $name,
+            'sport_type'     => $sportType,
+            'description'    => $description,
+            'facilities'     => $facilities,
+            'price_per_hour' => (float) $pricePerHour,
+            'image'          => $image,
+        ]);
+
+        return redirect('/admin/courts')
+            ->with('sukses_admin', 'Lapangan "' . $name . '" berhasil diperbarui.');
+    }
+
+    public function hapusLapangan(Request $request): RedirectResponse
+    {
+        $id = (int) $request->input('id', 0);
+
+        if ($id <= 0) {
+            return redirect('/admin/courts')->with('error_admin', 'Lapangan tidak ditemukan.');
+        }
+
+        Court::destroy($id);
+
+        return redirect('/admin/courts')->with('sukses_admin', 'Lapangan berhasil dihapus.');
+    }
+
+    private function validasiInputLapangan(string $name, string $sportType, string $pricePerHour): ?string
+    {
+        if (empty($name))                 return 'Nama lapangan wajib diisi.';
+        if (empty($sportType))            return 'Jenis olahraga wajib dipilih.';
+        if (!is_numeric($pricePerHour))   return 'Harga per jam harus berupa angka.';
+        if ((float) $pricePerHour <= 0)   return 'Harga per jam harus lebih dari 0.';
+        return null;
+    }
+
+    private function prosesUploadGambar(Request $request): ?string
+    {
+        if (!$request->hasFile('image')) {
+            return null;
+        }
+
+        $file     = $request->file('image');
+        $ekstensi = strtolower($file->getClientOriginalExtension());
+        $allowed  = ['jpg', 'jpeg', 'png', 'webp'];
+
+        if (!in_array($ekstensi, $allowed, true)) {
+            return 'ERROR:Format gambar tidak valid. Gunakan jpg, jpeg, png, atau webp.';
+        }
+
+        if ($file->getSize() > 2 * 1024 * 1024) {
+            return 'ERROR:Ukuran gambar maksimal 2MB.';
+        }
+
+        $namaFile  = time() . '_' . bin2hex(random_bytes(4)) . '.' . $ekstensi;
+        $targetDir = public_path('images');
+
+        if (!is_dir($targetDir)) {
+            mkdir($targetDir, 0755, true);
+        }
+
+        $file->move($targetDir, $namaFile);
+
+        return $namaFile;
+    }
+}

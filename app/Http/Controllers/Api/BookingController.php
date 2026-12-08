@@ -8,6 +8,7 @@ use App\Models\Court;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
 
@@ -16,6 +17,7 @@ class BookingController extends Controller
     /**
      * POST /api/bookings
      * Customer membuat booking. user_id selalu diambil dari JWT.
+     * payment_proof bersifat opsional (bisa juga diunggah belakangan).
      */
     public function store(Request $request): JsonResponse
     {
@@ -24,7 +26,8 @@ class BookingController extends Controller
             'booking_date'  => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'start_time'    => ['required', 'date_format:H:i'],
             'duration'      => ['required', 'integer', 'min:1', 'max:8'],
-        ], [
+            'payment_proof' => PaymentProofController::rules(false),
+        ], array_merge([
             'court_id.required'         => 'Lapangan wajib dipilih.',
             'court_id.exists'           => 'Lapangan tidak ditemukan.',
             'booking_date.required'     => 'Tanggal booking wajib diisi.',
@@ -36,7 +39,7 @@ class BookingController extends Controller
             'duration.integer'          => 'Durasi harus berupa angka bulat.',
             'duration.min'              => 'Durasi minimal 1 jam.',
             'duration.max'              => 'Durasi maksimal 8 jam.',
-        ]);
+        ], PaymentProofController::messages()));
 
         if ($validator->fails()) {
             return response()->json([
@@ -60,13 +63,19 @@ class BookingController extends Controller
             ], 422);
         }
 
+        $newProofPath = null;
+
         try {
-            $booking = DB::transaction(function () use ($request, $courtId, $tanggal, $jamMulai, $durasi) {
+            $booking = DB::transaction(function () use ($request, $courtId, $tanggal, $jamMulai, $durasi, &$newProofPath) {
                 // Kunci baris lapangan agar dua request bersamaan tidak lolos cek bentrok.
                 $court = Court::whereKey($courtId)->lockForUpdate()->firstOrFail();
 
                 if (Booking::adaBentrok($courtId, $tanggal, $jamMulai, $durasi)) {
                     return null;
+                }
+
+                if ($request->hasFile('payment_proof')) {
+                    $newProofPath = PaymentProofController::simpanFile($request->file('payment_proof'));
                 }
 
                 return Booking::create([
@@ -77,9 +86,14 @@ class BookingController extends Controller
                     'duration'      => $durasi,
                     'total_price'   => $court->price_per_hour * $durasi,
                     'status'        => 'pending',
+                    'payment_proof' => $newProofPath,
                 ]);
             });
         } catch (Throwable $e) {
+            // Transaksi sudah di-rollback; buang file yatim bila sempat tersimpan.
+            if ($newProofPath) {
+                Storage::disk('local')->delete($newProofPath);
+            }
             report($e);
 
             return response()->json([

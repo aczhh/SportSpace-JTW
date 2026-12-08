@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\CourtController;
 use App\Http\Controllers\Api\JwtAuthController;
+use App\Http\Controllers\Api\PaymentProofController;
 use App\Http\Controllers\Api\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -42,11 +43,15 @@ Route::middleware(['jwt.auth', 'jwt.role:admin'])->group(function () {
 // (Tambahkan route Orang 2 di bawah sini)
 // ==================================================
 
-// Customer (JWT): booking
+// Customer (JWT): booking & bukti pembayaran
 Route::middleware('jwt.auth')->group(function () {
     Route::get('/bookings', [BookingController::class, 'index']);
     Route::post('/bookings', [BookingController::class, 'store']);
     Route::get('/bookings/{id}', [BookingController::class, 'show'])->whereNumber('id');
+
+    Route::post('/bookings/{id}/payment-proof', [PaymentProofController::class, 'upload'])->whereNumber('id');
+    Route::get('/bookings/{id}/payment-proof', [PaymentProofController::class, 'show'])->whereNumber('id');
+    Route::get('/bookings/{id}/payment-proof/download', [PaymentProofController::class, 'download'])->whereNumber('id');
 });
 
 // Admin (JWT + role admin): dashboard & kelola booking

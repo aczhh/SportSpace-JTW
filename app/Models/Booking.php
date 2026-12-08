@@ -30,16 +30,34 @@ class Booking extends Model
 
     /**
      * Cek apakah jadwal yang dipilih bentrok dengan booking aktif lain.
+     *
+     * Booking berstatus "cancelled" tidak dihitung. Perbandingan waktu dilakukan
+     * di PHP (dalam satuan menit) agar jalan di MySQL maupun SQLite.
      */
     public static function adaBentrok(int $courtId, string $tanggal, string $jamMulai, int $durasi): bool
     {
-        $jamSelesai = date('H:i:s', strtotime($jamMulai) + ($durasi * 3600));
+        $mulai   = self::menitDariJam($jamMulai);
+        $selesai = $mulai + ($durasi * 60);
 
         return self::where('court_id', $courtId)
             ->where('booking_date', $tanggal)
             ->where('status', '!=', 'cancelled')
-            ->where('start_time', '<', $jamSelesai)
-            ->whereRaw('ADDTIME(start_time, SEC_TO_TIME(duration * 3600)) > ?', [$jamMulai])
-            ->exists();
+            ->get(['start_time', 'duration'])
+            ->contains(function (self $b) use ($mulai, $selesai) {
+                $mulaiLain   = self::menitDariJam((string) $b->start_time);
+                $selesaiLain = $mulaiLain + ((int) $b->duration * 60);
+
+                return $mulaiLain < $selesai && $selesaiLain > $mulai;
+            });
+    }
+
+    /**
+     * Ubah "H:i" / "H:i:s" menjadi jumlah menit sejak 00:00.
+     */
+    public static function menitDariJam(string $jam): int
+    {
+        $bagian = explode(':', $jam);
+
+        return ((int) ($bagian[0] ?? 0)) * 60 + (int) ($bagian[1] ?? 0);
     }
 }

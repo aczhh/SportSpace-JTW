@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\CourtController;
 use App\Http\Controllers\Api\JwtAuthController;
 use App\Http\Controllers\Api\ProfileController;
@@ -39,3 +40,10 @@ Route::middleware(['jwt.auth', 'jwt.role:admin'])->group(function () {
 // ORANG 2: Booking, Payment Proof & Private Storage
 // (Tambahkan route Orang 2 di bawah sini)
 // ==================================================
+
+// Customer (JWT): booking
+Route::middleware('jwt.auth')->group(function () {
+    Route::get('/bookings', [BookingController::class, 'index']);
+    Route::post('/bookings', [BookingController::class, 'store']);
+    Route::get('/bookings/{id}', [BookingController::class, 'show'])->whereNumber('id');
+});

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\CourtController;
 use App\Http\Controllers\Api\JwtAuthController;
@@ -46,4 +47,12 @@ Route::middleware('jwt.auth')->group(function () {
     Route::get('/bookings', [BookingController::class, 'index']);
     Route::post('/bookings', [BookingController::class, 'store']);
     Route::get('/bookings/{id}', [BookingController::class, 'show'])->whereNumber('id');
+});
+
+// Admin (JWT + role admin): dashboard & kelola booking
+Route::middleware(['jwt.auth', 'jwt.role:admin'])->prefix('admin')->group(function () {
+    Route::get('/dashboard', [AdminController::class, 'dashboard']);
+    Route::get('/bookings', [AdminController::class, 'bookings']);
+    Route::get('/bookings/{id}', [AdminController::class, 'showBooking'])->whereNumber('id');
+    Route::patch('/bookings/{id}/status', [AdminController::class, 'updateStatus'])->whereNumber('id');
 });

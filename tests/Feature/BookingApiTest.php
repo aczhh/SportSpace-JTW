@@ -3,9 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Booking;
-use App\Models\User;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
+use App\Models\Court;
 
 /**
  * Booking customer: buat, bentrok, My Booking.

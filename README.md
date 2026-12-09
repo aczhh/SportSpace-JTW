@@ -117,15 +117,15 @@ Keamanan dan kebersihan storage yang diterapkan:
 ### A. Tampilan Web Aplikasi
 
 #### 1. Halaman Utama & Katalog Lapangan
-![Halaman Utama & Daftar Lapangan](docs/screenshots/web-home.png)
+![Halaman Utama & Katalog Lapangan](docs/screenshots/web-home.png)
 
-#### 2. Form Pemesanan & Riwayat Booking Customer
-![Form Booking & My Booking](docs/screenshots/web-booking.png)
+#### 2. Riwayat Booking Customer (My Booking)
+![Riwayat Booking Customer](docs/screenshots/web-booking.png)
 
-#### 3. Pengaturan Profil & Upload/Crop Avatar (Public Storage)
+#### 3. Pengaturan Profil & Cropper Avatar (Public Storage)
 ![Pengaturan Profil & Upload Avatar](docs/screenshots/web-profile-avatar.png)
 
-#### 4. Dashboard & Kelola Lapangan Admin (Upload Foto Lapangan)
+#### 4. Kelola Lapangan Admin (Upload & Crop Foto Lapangan)
 ![Admin Kelola Lapangan](docs/screenshots/web-admin-courts.png)
 
 #### 5. Kelola Status Booking Admin
@@ -135,13 +135,13 @@ Keamanan dan kebersihan storage yang diterapkan:
 
 ### B. Penerapan Topik (JWT, File Upload & File Storage)
 
-#### 1. Autentikasi JWT (`/api/login`, `/api/me`, `/api/refresh`, `/api/logout`)
-![Pengujian JWT Auth](docs/screenshots/api-jwt-auth.png)
+#### 1. Autentikasi JWT (`POST /api/login`)
+![Pengujian JWT Login](docs/screenshots/api-jwt-auth.png)
 
-#### 2. Upload Avatar / Foto Lapangan ke Public Storage (`/storage/...`)
-![Upload Public Storage](docs/screenshots/api-public-upload.png)
+#### 2. Upload Avatar ke Public Storage (`POST /api/profile`)
+![Upload Avatar ke Public Storage](docs/screenshots/api-public-upload.png)
 
-#### 3. Upload Bukti Pembayaran ke Private Storage (`/api/bookings/{id}/payment-proof`)
+#### 3. Upload Bukti Pembayaran ke Private Storage (`POST /api/bookings/{id}/payment-proof`)
 ![Upload Bukti Pembayaran Private Storage](docs/screenshots/api-payment-proof-upload.png)
 
 #### 4. Akses Terkontrol Private Storage

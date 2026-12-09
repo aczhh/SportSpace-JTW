@@ -110,7 +110,7 @@ $sports      = ['Futsal', 'Badminton', 'Basket'];
             <!-- Gambar lapangan -->
             <a href="/courts/detail?id={{ (int)$lapangan->id }}"
                class="relative block h-52 w-full overflow-hidden bg-snow">
-              <img src="/images/{{ $gambar }}"
+              <img src="{{ $lapangan->image_url }}"
                    alt="{{ $lapangan->name }}"
                    class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105">
               <!-- Badge jenis olahraga -->

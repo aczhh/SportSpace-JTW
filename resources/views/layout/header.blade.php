@@ -94,10 +94,14 @@ $inisial = $loggedIn ? mb_strtoupper(mb_substr($userName, 0, 1)) : '?';
                     type="button"
                     onclick="toggleUserMenu()"
                     class="flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-white/20">
-              <!-- Avatar inisial -->
-              <span class="flex h-7 w-7 items-center justify-center rounded-full bg-brand text-ink text-xs font-extrabold select-none">
-                {{ $inisial }}
-              </span>
+              <!-- Avatar -->
+              @if ($user?->avatar_url)
+                <img src="{{ $user->avatar_url }}" alt="{{ $userName }}" class="h-7 w-7 rounded-full object-cover">
+              @else
+                <span class="flex h-7 w-7 items-center justify-center rounded-full bg-brand text-ink text-xs font-extrabold select-none">
+                  {{ $inisial }}
+                </span>
+              @endif
               <span class="hidden sm:inline max-w-[100px] truncate">{{ $userName }}</span>
               <span class="material-symbols-outlined text-[16px] text-white/60" id="user-chevron">expand_more</span>
             </button>
@@ -109,9 +113,13 @@ $inisial = $loggedIn ? mb_strtoupper(mb_substr($userName, 0, 1)) : '?';
               <!-- Info Akun -->
               <div class="px-4 py-4 border-b border-white/10">
                 <div class="flex items-center gap-3">
-                  <span class="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-ink text-sm font-extrabold shrink-0">
-                    {{ $inisial }}
-                  </span>
+                  @if ($user?->avatar_url)
+                    <img src="{{ $user->avatar_url }}" alt="{{ $userName }}" class="h-10 w-10 rounded-full object-cover shrink-0">
+                  @else
+                    <span class="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-ink text-sm font-extrabold shrink-0">
+                      {{ $inisial }}
+                    </span>
+                  @endif
                   <div class="min-w-0">
                     <p class="font-bold text-white text-sm truncate">{{ $userName }}</p>
                     <p class="text-xs text-white/50 truncate">{{ $userEmail }}</p>

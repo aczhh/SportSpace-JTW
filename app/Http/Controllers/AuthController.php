@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\PublicFileStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
+use Throwable;
 
 class AuthController extends Controller
 {
@@ -143,8 +146,40 @@ class AuthController extends Controller
             return redirect('/profile')->with('error', 'Nama tidak valid (maks 100 karakter).');
         }
 
+        $validator = Validator::make($request->all(), [
+            'avatar' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ], [
+            'avatar.image' => 'File avatar harus berupa gambar yang valid.',
+            'avatar.mimes' => 'Format avatar harus jpg, jpeg, png, atau webp.',
+            'avatar.max'   => 'Ukuran avatar maksimal 2MB.',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect('/profile')->with('error', $validator->errors()->first());
+        }
+
         $user = Auth::user();
-        $user->update(['name' => $name]);
+        $data = ['name' => $name];
+        $oldAvatar = $user->avatar;
+        $newAvatar = null;
+
+        try {
+            if ($request->hasFile('avatar')) {
+                $newAvatar = PublicFileStorage::simpan($request->file('avatar'), 'avatars');
+                $data['avatar'] = $newAvatar;
+            }
+
+            $user->update($data);
+        } catch (Throwable $e) {
+            PublicFileStorage::hapus($newAvatar);
+            report($e);
+
+            return redirect('/profile')->with('error', 'Gagal memperbarui profil. Silakan coba lagi.');
+        }
+
+        if ($newAvatar && $oldAvatar && $oldAvatar !== $newAvatar) {
+            PublicFileStorage::hapus($oldAvatar);
+        }
 
         return redirect('/profile')->with('success', 'Profil berhasil diperbarui.');
     }

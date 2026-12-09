@@ -32,9 +32,14 @@ $error    = session('error');
     <!-- Card Info Akun -->
     <div class="mb-6 rounded-2xl border border-black/10 bg-white p-6 shadow-sm">
       <div class="flex items-center gap-4 mb-6">
-        <span class="flex h-16 w-16 items-center justify-center rounded-full bg-brand text-ink text-2xl font-extrabold shadow">
-          {{ mb_strtoupper(mb_substr($userData?->name ?? 'U', 0, 1)) }}
-        </span>
+        @if ($userData?->avatar_url)
+          <img id="avatar-current" src="{{ $userData->avatar_url }}" alt="{{ $userData->name }}"
+               class="h-16 w-16 rounded-full object-cover shadow border border-black/10">
+        @else
+          <span class="flex h-16 w-16 items-center justify-center rounded-full bg-brand text-ink text-2xl font-extrabold shadow">
+            {{ mb_strtoupper(mb_substr($userData?->name ?? 'U', 0, 1)) }}
+          </span>
+        @endif
         <div>
           <p class="text-xl font-extrabold text-ink">{{ $userData?->name ?? '' }}</p>
           <p class="text-sm text-steel">{{ $userData?->email ?? '' }}</p>
@@ -44,8 +49,8 @@ $error    = session('error');
         </div>
       </div>
 
-      <!-- Form Update Nama -->
-      <form action="/profile" method="POST">
+      <!-- Form Update Profil & Avatar -->
+      <form action="/profile" method="POST" enctype="multipart/form-data">
         @csrf
         <div class="flex flex-col gap-1.5 mb-4">
           <label for="profile-name" class="text-sm font-bold text-ink">Nama Lengkap</label>
@@ -53,6 +58,26 @@ $error    = session('error');
                  value="{{ $userData?->name ?? '' }}"
                  maxlength="100"
                  class="w-full rounded-xl border border-black/10 bg-snow px-4 py-3 text-sm text-ink outline-none focus:ring-2 focus:ring-brand">
+        </div>
+
+        <div class="flex flex-col gap-1.5 mb-4">
+          <label for="profile-avatar" class="text-sm font-bold text-ink">
+            Foto Profil <span class="font-normal text-steel">(opsional, jpg/png/webp, maks 2MB)</span>
+          </label>
+          <label for="profile-avatar"
+                 class="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-black/15 bg-snow px-4 py-3 text-sm text-steel transition hover:border-brand hover:bg-brand/5">
+            <span class="material-symbols-outlined text-[20px] text-steel/60">upload_file</span>
+            <span id="profile-avatar-name" class="truncate">Pilih foto profil baru...</span>
+          </label>
+          <input id="profile-avatar" name="avatar" type="file" accept="image/jpeg,image/png,image/webp"
+                 class="sr-only" onchange="previewAvatar(this)">
+          <div class="mt-1">
+            <canvas id="profile-crop-canvas"
+                    style="display: none; max-width: 100%; touch-action: none; border-radius: 12px; border: 1px solid rgba(0,0,0,0.1);"></canvas>
+            <p id="profile-crop-hint" style="display: none;" class="mt-1 text-xs text-steel">
+              Geser atau tarik sudut hijau untuk memilih bagian foto profil.
+            </p>
+          </div>
         </div>
 
         <div class="flex flex-col gap-1.5 mb-6">
@@ -89,5 +114,14 @@ $error    = session('error');
 
   </div>
 </main>
+
+<script>
+  function previewAvatar(input) {
+    const label  = document.getElementById('profile-avatar-name');
+    const canvas = document.getElementById('profile-crop-canvas');
+    const hint   = document.getElementById('profile-crop-hint');
+    initInlineCropper(input, canvas, label, hint, { lockSquare: true });
+  }
+</script>
 
 @include('layout.footer')

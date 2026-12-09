@@ -198,7 +198,7 @@ $warnaBadge = [
 
               <!-- Gambar penuh -->
               <div class="relative h-44 w-full overflow-hidden bg-snow shrink-0">
-                <img src="/images/{{ $gambar }}"
+                <img src="{{ $lap->image_url }}"
                      alt="{{ $lap->name }}"
                      class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105">
                 <!-- Badge jenis olahraga -->
@@ -337,8 +337,13 @@ $warnaBadge = [
           </label>
           <input id="edit-image" name="image" type="file" accept="image/jpeg,image/png,image/webp"
                  class="sr-only" onchange="previewFileNameEdit()">
-          <img id="edit-new-preview" src="" alt="Preview baru"
-               class="hidden mt-1 h-20 w-full rounded-xl object-cover border border-black/10">
+          <div class="mt-1">
+            <canvas id="edit-crop-canvas"
+                    style="display: none; max-width: 100%; touch-action: none; border-radius: 12px; border: 1px solid rgba(0,0,0,0.1);"></canvas>
+            <p id="edit-crop-hint" style="display: none;" class="mt-1 text-xs text-steel">
+              Geser atau tarik titik hijau untuk menyesuaikan bagian foto.
+            </p>
+          </div>
         </div>
       </div>
 
@@ -369,13 +374,15 @@ $warnaBadge = [
 
     const currentPreview  = document.getElementById('edit-current-preview');
     const currentFilename = document.getElementById('edit-current-filename');
-    if (currentPreview)  currentPreview.src        = '/images/' + (lapangan.image || 'court.jpg');
+    if (currentPreview)  currentPreview.src        = lapangan.image_url || ('/images/' + (lapangan.image || 'court.jpg'));
     if (currentFilename) currentFilename.textContent = lapangan.image || 'court.jpg';
 
-    const newPreview = document.getElementById('edit-new-preview');
+    const cropCanvas = document.getElementById('edit-crop-canvas');
+    const cropHint   = document.getElementById('edit-crop-hint');
     const fileInput  = document.getElementById('edit-image');
     const fnLabel    = document.getElementById('edit-file-name');
-    if (newPreview) { newPreview.src = ''; newPreview.classList.add('hidden'); }
+    if (cropCanvas) { cropCanvas.style.display = 'none'; cropCanvas._cropState = null; }
+    if (cropHint)   cropHint.style.display = 'none';
     if (fileInput)    fileInput.value = '';
     if (fnLabel)      fnLabel.textContent = 'Pilih foto baru...';
 
@@ -399,13 +406,11 @@ $warnaBadge = [
   }
 
   function previewFileNameEdit() {
-    const input   = document.getElementById('edit-image');
-    const label   = document.getElementById('edit-file-name');
-    const preview = document.getElementById('edit-new-preview');
-    if (!input?.files?.[0]) return;
-    const file = input.files[0];
-    if (label)   label.textContent = file.name;
-    if (preview) { preview.src = URL.createObjectURL(file); preview.classList.remove('hidden'); }
+    const input  = document.getElementById('edit-image');
+    const label  = document.getElementById('edit-file-name');
+    const canvas = document.getElementById('edit-crop-canvas');
+    const hint   = document.getElementById('edit-crop-hint');
+    initInlineCropper(input, canvas, label, hint, { lockSquare: false });
   }
 </script>
 

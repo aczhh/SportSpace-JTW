@@ -4,11 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Models\Court;
+use App\Support\PublicFileStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
+use Throwable;
 
 class AdminController extends Controller
 {
@@ -58,13 +59,34 @@ class AdminController extends Controller
         $status      = trim((string) $request->input('status', ''));
         $statusValid = ['pending', 'confirmed', 'cancelled'];
 
-        if ($bookingId > 0 && in_array($status, $statusValid, true)) {
-            Booking::where('id', $bookingId)->update(['status' => $status]);
-            return redirect('/admin/bookings')
-                ->with('sukses_admin', 'Status booking #' . $bookingId . ' berhasil diubah ke "' . $status . '".');
+        $booking = Booking::find($bookingId);
+        if (!$booking) {
+            return redirect('/admin/bookings')->with('error_admin', 'Booking tidak ditemukan.');
         }
 
-        return redirect('/admin/bookings');
+        if (!in_array($status, $statusValid, true)) {
+            return redirect('/admin/bookings')->with('error_admin', 'Status booking tidak valid.');
+        }
+
+        if (
+            $booking->status === 'cancelled'
+            && $status !== 'cancelled'
+            && Booking::adaBentrok(
+                (int) $booking->court_id,
+                (string) $booking->booking_date,
+                (string) $booking->start_time,
+                (int) $booking->duration
+            )
+        ) {
+            return redirect('/admin/bookings')
+                ->with('error_admin', 'Jadwal booking #' . $bookingId . ' sudah dipesan pihak lain, tidak dapat diaktifkan kembali.');
+        }
+
+        $booking->status = $status;
+        $booking->save();
+
+        return redirect('/admin/bookings')
+            ->with('sukses_admin', 'Status booking #' . $bookingId . ' berhasil diubah ke "' . $status . '".');
     }
 
     public function tampilKelolaLapangan(): View
@@ -96,14 +118,21 @@ class AdminController extends Controller
 
         $image = $namaFile ?: 'court.jpg';
 
-        Court::create([
-            'name'           => $name,
-            'sport_type'     => $sportType,
-            'description'    => $description,
-            'facilities'     => $facilities,
-            'price_per_hour' => (float) $pricePerHour,
-            'image'          => $image,
-        ]);
+        try {
+            Court::create([
+                'name'           => $name,
+                'sport_type'     => $sportType,
+                'description'    => $description,
+                'facilities'     => $facilities,
+                'price_per_hour' => (float) $pricePerHour,
+                'image'          => $image,
+            ]);
+        } catch (Throwable $e) {
+            PublicFileStorage::hapus($namaFile);
+            report($e);
+
+            return redirect('/admin/courts')->with('error_admin', 'Gagal menyimpan lapangan. Silakan coba lagi.');
+        }
 
         return redirect('/admin/courts')
             ->with('sukses_admin', 'Lapangan "' . $name . '" berhasil ditambahkan.');
@@ -111,13 +140,12 @@ class AdminController extends Controller
 
     public function updateLapangan(Request $request): RedirectResponse
     {
-        $id            = (int) $request->input('id', 0);
-        $name          = trim((string) $request->input('name', ''));
-        $sportType     = trim((string) $request->input('sport_type', ''));
-        $description   = trim((string) $request->input('description', ''));
-        $facilities    = trim((string) $request->input('facilities', ''));
-        $pricePerHour  = trim((string) $request->input('price_per_hour', ''));
-        $imageExisting = trim((string) $request->input('image_existing', 'court.jpg'));
+        $id           = (int) $request->input('id', 0);
+        $name         = trim((string) $request->input('name', ''));
+        $sportType    = trim((string) $request->input('sport_type', ''));
+        $description  = trim((string) $request->input('description', ''));
+        $facilities   = trim((string) $request->input('facilities', ''));
+        $pricePerHour = trim((string) $request->input('price_per_hour', ''));
 
         $court = Court::find($id);
         if (!$court) {
@@ -134,20 +162,28 @@ class AdminController extends Controller
             return redirect('/admin/courts')->with('error_admin', substr($namaFile, 6));
         }
 
-        if ($namaFile && $court->image && Storage::disk('public')->exists($court->image)) {
-            Storage::disk('public')->delete($court->image);
+        $oldImage = $court->image;
+        $image    = $namaFile ?: ($oldImage ?: 'court.jpg');
+
+        try {
+            $court->update([
+                'name'           => $name,
+                'sport_type'     => $sportType,
+                'description'    => $description,
+                'facilities'     => $facilities,
+                'price_per_hour' => (float) $pricePerHour,
+                'image'          => $image,
+            ]);
+        } catch (Throwable $e) {
+            PublicFileStorage::hapus($namaFile);
+            report($e);
+
+            return redirect('/admin/courts')->with('error_admin', 'Gagal memperbarui lapangan. Silakan coba lagi.');
         }
 
-        $image = $namaFile ?: ($imageExisting ?: 'court.jpg');
-
-        $court->update([
-            'name'           => $name,
-            'sport_type'     => $sportType,
-            'description'    => $description,
-            'facilities'     => $facilities,
-            'price_per_hour' => (float) $pricePerHour,
-            'image'          => $image,
-        ]);
+        if ($namaFile && $oldImage && $oldImage !== $namaFile) {
+            PublicFileStorage::hapus($oldImage);
+        }
 
         return redirect('/admin/courts')
             ->with('sukses_admin', 'Lapangan "' . $name . '" berhasil diperbarui.');
@@ -162,11 +198,7 @@ class AdminController extends Controller
             return redirect('/admin/courts')->with('error_admin', 'Lapangan tidak ditemukan.');
         }
 
-        if ($court->image && Storage::disk('public')->exists($court->image)) {
-            Storage::disk('public')->delete($court->image);
-        }
-
-        $court->delete();
+        $court->hapusBersamaFile();
 
         return redirect('/admin/courts')->with('sukses_admin', 'Lapangan berhasil dihapus.');
     }
@@ -198,6 +230,11 @@ class AdminController extends Controller
             return 'ERROR:' . $validator->errors()->first('image');
         }
 
-        return Storage::disk('public')->putFile('courts', $request->file('image'));
+        try {
+            return PublicFileStorage::simpan($request->file('image'), 'courts');
+        } catch (Throwable $e) {
+            report($e);
+            return 'ERROR:Gagal menyimpan file gambar.';
+        }
     }
 }

@@ -119,8 +119,8 @@ class PaymentProofController extends Controller
             return $this->gagal('Upload bukti pembayaran gagal. Silakan coba lagi.', 500);
         }
 
-        if ($oldPath && $oldPath !== $newPath && $this->pathAman($oldPath)) {
-            Storage::disk(self::DISK)->delete($oldPath);
+        if ($oldPath && $oldPath !== $newPath) {
+            self::hapusFile($oldPath);
         }
 
         return response()->json([
@@ -166,7 +166,7 @@ class PaymentProofController extends Controller
         $path = $booking->payment_proof;
 
         // Path berasal dari DB (bukan input pengguna), tetap divalidasi berlapis.
-        if (empty($path) || !$this->pathAman($path) || !Storage::disk(self::DISK)->exists($path)) {
+        if (empty($path) || !self::pathAman($path) || !Storage::disk(self::DISK)->exists($path)) {
             return $this->gagal('File bukti pembayaran tidak ditemukan.', 404);
         }
 
@@ -186,10 +186,24 @@ class PaymentProofController extends Controller
     }
 
     /**
+     * Hapus file bukti pembayaran dari disk private secara aman.
+     */
+    public static function hapusFile(?string $path): void
+    {
+        if (empty($path) || !self::pathAman($path)) {
+            return;
+        }
+
+        if (Storage::disk(self::DISK)->exists($path)) {
+            Storage::disk(self::DISK)->delete($path);
+        }
+    }
+
+    /**
      * Pastikan path berada di dalam folder payment-proofs dan tidak memuat
      * traversal (../), karakter null, atau backslash.
      */
-    private function pathAman(string $path): bool
+    private static function pathAman(string $path): bool
     {
         if (!str_starts_with($path, self::DIR . '/')) {
             return false;

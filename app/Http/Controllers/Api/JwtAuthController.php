@@ -8,6 +8,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use PHPOpenSourceSaver\JWTAuth\Exceptions\JWTException;
+use PHPOpenSourceSaver\JWTAuth\Exceptions\TokenBlacklistedException;
+use PHPOpenSourceSaver\JWTAuth\Exceptions\TokenExpiredException;
+use PHPOpenSourceSaver\JWTAuth\Exceptions\TokenInvalidException;
+use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 
 class JwtAuthController extends Controller
 {
@@ -152,13 +157,43 @@ class JwtAuthController extends Controller
 
     /**
      * POST /api/refresh
-     * Perbarui JWT token yang masih aktif.
+     * Perbarui JWT token (berlaku selama masih dalam masa refresh_ttl).
      */
     public function refresh(): JsonResponse
     {
-        $newToken = auth('api')->refresh();
+        try {
+            $newToken = JWTAuth::parseToken()->refresh();
+            $user = auth('api')->setToken($newToken)->user();
 
-        return $this->respondWithToken($newToken, 200, 'Token berhasil diperbarui.');
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'User tidak ditemukan.',
+                ], 401);
+            }
+
+            return $this->respondWithToken($newToken, 200, 'Token berhasil diperbarui.');
+        } catch (TokenBlacklistedException) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Token sudah dinonaktifkan.',
+            ], 401);
+        } catch (TokenExpiredException) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Token sudah melewati batas waktu refresh. Silakan login ulang.',
+            ], 401);
+        } catch (TokenInvalidException) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Token tidak valid.',
+            ], 401);
+        } catch (JWTException) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Token tidak ditemukan.',
+            ], 401);
+        }
     }
 
     /**

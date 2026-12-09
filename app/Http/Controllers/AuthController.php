@@ -3,13 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Support\PublicFileStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
+use Throwable;
 
 class AuthController extends Controller
 {
@@ -159,16 +160,26 @@ class AuthController extends Controller
 
         $user = Auth::user();
         $data = ['name' => $name];
+        $oldAvatar = $user->avatar;
+        $newAvatar = null;
 
-        if ($request->hasFile('avatar')) {
-            if ($user->avatar && Storage::disk('public')->exists($user->avatar)) {
-                Storage::disk('public')->delete($user->avatar);
+        try {
+            if ($request->hasFile('avatar')) {
+                $newAvatar = PublicFileStorage::simpan($request->file('avatar'), 'avatars');
+                $data['avatar'] = $newAvatar;
             }
 
-            $data['avatar'] = Storage::disk('public')->putFile('avatars', $request->file('avatar'));
+            $user->update($data);
+        } catch (Throwable $e) {
+            PublicFileStorage::hapus($newAvatar);
+            report($e);
+
+            return redirect('/profile')->with('error', 'Gagal memperbarui profil. Silakan coba lagi.');
         }
 
-        $user->update($data);
+        if ($newAvatar && $oldAvatar && $oldAvatar !== $newAvatar) {
+            PublicFileStorage::hapus($oldAvatar);
+        }
 
         return redirect('/profile')->with('success', 'Profil berhasil diperbarui.');
     }

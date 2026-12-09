@@ -4,10 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Court;
+use App\Support\PublicFileStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Throwable;
 
 class CourtController extends Controller
 {
@@ -86,18 +87,31 @@ class CourtController extends Controller
         }
 
         $imagePath = 'court.jpg';
-        if ($request->hasFile('image')) {
-            $imagePath = Storage::disk('public')->putFile('courts', $request->file('image'));
-        }
+        $newImage  = null;
 
-        $court = Court::create([
-            'name'           => trim((string) $request->input('name')),
-            'sport_type'     => trim((string) $request->input('sport_type')),
-            'description'    => trim((string) $request->input('description', '')),
-            'facilities'     => trim((string) $request->input('facilities', '')),
-            'price_per_hour' => (float) $request->input('price_per_hour'),
-            'image'          => $imagePath,
-        ]);
+        try {
+            if ($request->hasFile('image')) {
+                $newImage  = PublicFileStorage::simpan($request->file('image'), 'courts');
+                $imagePath = $newImage;
+            }
+
+            $court = Court::create([
+                'name'           => trim((string) $request->input('name')),
+                'sport_type'     => trim((string) $request->input('sport_type')),
+                'description'    => trim((string) $request->input('description', '')),
+                'facilities'     => trim((string) $request->input('facilities', '')),
+                'price_per_hour' => (float) $request->input('price_per_hour'),
+                'image'          => $imagePath,
+            ]);
+        } catch (Throwable $e) {
+            PublicFileStorage::hapus($newImage);
+            report($e);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menyimpan data lapangan. Silakan coba lagi.',
+            ], 500);
+        }
 
         return response()->json([
             'success' => true,
@@ -146,22 +160,37 @@ class CourtController extends Controller
             ], 422);
         }
 
-        $imagePath = $court->image ?: 'court.jpg';
-        if ($request->hasFile('image')) {
-            if ($court->image && Storage::disk('public')->exists($court->image)) {
-                Storage::disk('public')->delete($court->image);
+        $oldImage  = $court->image;
+        $newImage  = null;
+        $imagePath = $oldImage ?: 'court.jpg';
+
+        try {
+            if ($request->hasFile('image')) {
+                $newImage  = PublicFileStorage::simpan($request->file('image'), 'courts');
+                $imagePath = $newImage;
             }
-            $imagePath = Storage::disk('public')->putFile('courts', $request->file('image'));
+
+            $court->update([
+                'name'           => trim((string) $request->input('name')),
+                'sport_type'     => trim((string) $request->input('sport_type')),
+                'description'    => trim((string) $request->input('description', '')),
+                'facilities'     => trim((string) $request->input('facilities', '')),
+                'price_per_hour' => (float) $request->input('price_per_hour'),
+                'image'          => $imagePath,
+            ]);
+        } catch (Throwable $e) {
+            PublicFileStorage::hapus($newImage);
+            report($e);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memperbarui data lapangan. Silakan coba lagi.',
+            ], 500);
         }
 
-        $court->update([
-            'name'           => trim((string) $request->input('name')),
-            'sport_type'     => trim((string) $request->input('sport_type')),
-            'description'    => trim((string) $request->input('description', '')),
-            'facilities'     => trim((string) $request->input('facilities', '')),
-            'price_per_hour' => (float) $request->input('price_per_hour'),
-            'image'          => $imagePath,
-        ]);
+        if ($newImage && $oldImage && $oldImage !== $newImage) {
+            PublicFileStorage::hapus($oldImage);
+        }
 
         return response()->json([
             'success' => true,
@@ -184,11 +213,7 @@ class CourtController extends Controller
             ], 404);
         }
 
-        if ($court->image && Storage::disk('public')->exists($court->image)) {
-            Storage::disk('public')->delete($court->image);
-        }
-
-        $court->delete();
+        $court->hapusBersamaFile();
 
         return response()->json([
             'success' => true,

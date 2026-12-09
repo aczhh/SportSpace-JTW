@@ -3,10 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\PublicFileStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Throwable;
 
 class ProfileController extends Controller
 {
@@ -49,16 +50,29 @@ class ProfileController extends Controller
 
         $user = auth('api')->user();
         $data = ['name' => trim((string) $request->input('name'))];
+        $oldAvatar = $user->avatar;
+        $newAvatar = null;
 
-        if ($request->hasFile('avatar')) {
-            if ($user->avatar && Storage::disk('public')->exists($user->avatar)) {
-                Storage::disk('public')->delete($user->avatar);
+        try {
+            if ($request->hasFile('avatar')) {
+                $newAvatar = PublicFileStorage::simpan($request->file('avatar'), 'avatars');
+                $data['avatar'] = $newAvatar;
             }
 
-            $data['avatar'] = Storage::disk('public')->putFile('avatars', $request->file('avatar'));
+            $user->update($data);
+        } catch (Throwable $e) {
+            PublicFileStorage::hapus($newAvatar);
+            report($e);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memperbarui profil. Silakan coba lagi.',
+            ], 500);
         }
 
-        $user->update($data);
+        if ($newAvatar && $oldAvatar && $oldAvatar !== $newAvatar) {
+            PublicFileStorage::hapus($oldAvatar);
+        }
 
         return response()->json([
             'success' => true,

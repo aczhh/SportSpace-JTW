@@ -16,7 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'auth.user'  => \App\Http\Middleware\CheckAuth::class,
             'auth.admin' => \App\Http\Middleware\EnsureAdmin::class,
-            'jwt.auth'   => \App\Http\Middleware\JwtAuthMiddleware::class,
+            'api.jwt'    => \App\Http\Middleware\JwtAuthMiddleware::class,
             'jwt.role'   => \App\Http\Middleware\JwtRoleMiddleware::class,
         ]);
     })

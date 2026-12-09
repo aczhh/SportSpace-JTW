@@ -1,6 +1,7 @@
 @php
 $daftarBooking = $daftarBooking ?? [];
 $sukses        = session('sukses_admin');
+$error         = session('error_admin');
 
 // Label warna badge status
 $warnaBadge = [
@@ -28,11 +29,17 @@ $warnaBadge = [
       </a>
     </div>
 
-    <!-- Pesan sukses setelah update status -->
+    <!-- Pesan sukses / error setelah update status -->
     @if ($sukses)
       <div class="mb-6 flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm font-semibold text-green-800">
         <span class="material-symbols-outlined text-[20px]">check_circle</span>
         {{ $sukses }}
+      </div>
+    @endif
+    @if ($error)
+      <div class="mb-6 flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
+        <span class="material-symbols-outlined text-[20px]">error</span>
+        {{ $error }}
       </div>
     @endif
 

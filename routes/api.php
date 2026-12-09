@@ -17,14 +17,15 @@ Route::post('/register', [JwtAuthController::class, 'register']);
 Route::post('/login', [JwtAuthController::class, 'login']);
 Route::post('/admin/login', [JwtAuthController::class, 'adminLogin']);
 
+Route::post('/refresh', [JwtAuthController::class, 'refresh']);
+
 // Public Courts catalog
 Route::get('/courts', [CourtController::class, 'index']);
 Route::get('/courts/{id}', [CourtController::class, 'show']);
 
 // Protected JWT routes (Customer & Admin)
-Route::middleware('jwt.auth')->group(function () {
+Route::middleware('api.jwt')->group(function () {
     Route::get('/me', [JwtAuthController::class, 'me']);
-    Route::post('/refresh', [JwtAuthController::class, 'refresh']);
     Route::post('/logout', [JwtAuthController::class, 'logout']);
 
     Route::get('/profile', [ProfileController::class, 'show']);
@@ -32,7 +33,7 @@ Route::middleware('jwt.auth')->group(function () {
 });
 
 // Protected JWT Admin Courts CRUD
-Route::middleware(['jwt.auth', 'jwt.role:admin'])->group(function () {
+Route::middleware(['api.jwt', 'jwt.role:admin'])->group(function () {
     Route::post('/admin/courts', [CourtController::class, 'store']);
     Route::match(['post', 'put'], '/admin/courts/{id}', [CourtController::class, 'update']);
     Route::delete('/admin/courts/{id}', [CourtController::class, 'destroy']);
@@ -44,7 +45,7 @@ Route::middleware(['jwt.auth', 'jwt.role:admin'])->group(function () {
 // ==================================================
 
 // Customer (JWT): booking & bukti pembayaran
-Route::middleware('jwt.auth')->group(function () {
+Route::middleware('api.jwt')->group(function () {
     Route::get('/bookings', [BookingController::class, 'index']);
     Route::post('/bookings', [BookingController::class, 'store']);
     Route::get('/bookings/{id}', [BookingController::class, 'show'])->whereNumber('id');
@@ -55,7 +56,7 @@ Route::middleware('jwt.auth')->group(function () {
 });
 
 // Admin (JWT + role admin): dashboard & kelola booking
-Route::middleware(['jwt.auth', 'jwt.role:admin'])->prefix('admin')->group(function () {
+Route::middleware(['api.jwt', 'jwt.role:admin'])->prefix('admin')->group(function () {
     Route::get('/dashboard', [AdminController::class, 'dashboard']);
     Route::get('/bookings', [AdminController::class, 'bookings']);
     Route::get('/bookings/{id}', [AdminController::class, 'showBooking'])->whereNumber('id');
